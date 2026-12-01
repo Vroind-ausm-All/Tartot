@@ -147,6 +147,17 @@ die das Projekt bereits nutzt.
 
 ## 7. Entscheidungen vor der Higgsfield-Produktion
 
+**Entschieden am 2026-12-01:**
+
+| | Entscheidung |
+|---|---|
+| E1 | Umbenennen in **TAROCKS OMEN** (Titel, App-Name, Doku); Klassen, Pfade und Paket-ID bleiben, damit keine Speicherstände wandern müssen |
+| E2 | Der Narr ist die **Spielerfigur**: er steht vor der Bühne, reagiert auf jede Legung und ist der Reisende der Weltkarte; keine Regeländerung |
+| E3 | Gesicht **eigenständig überarbeiten** (Narr und betroffene Boss-Figuren) |
+
+Noch offen: E4 bis E6.
+
+
 - **E1 · Name**: „TARTOT“ beibehalten oder auf „TAROCKS OMEN“ umbenennen
   (Titel, App-Name, Paket-ID, Doku)?
 - **E2 · Rolle des Narren im Vertical Slice**: eine der drei Möglichkeiten:
