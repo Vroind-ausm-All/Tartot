@@ -20,7 +20,7 @@
 >   spielt deshalb jetzt über echte Eingabeereignisse.
 > - **Browser-Fassung**: `tools/web_bauen.sh` → `Build/Web-Artefakt/` (26 MB).
 >   Windows: Export-Preset „Windows“. `tools/godot_tests.sh` läuft parallel.
-> - Offen: 49 Karten ohne eigenes Motiv, Messung der Bildrate und Android-Test
+> - Offen: 50 Karten ohne eigenes Motiv, Messung der Bildrate und Android-Test
 >   auf einem echten Gerät, Rig-Animation statt Einzelposen, Greifarm nur bei
 >   Turm, Tod und Mond, ART_BIBLE.
 
