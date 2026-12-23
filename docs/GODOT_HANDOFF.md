@@ -1,4 +1,28 @@
-# TARTOT · Godot-Übergabe
+# TAROCKS OMEN · Godot-Übergabe
+
+> **Stand 2026-12-23, Version 0.4.0 – spielbar im Browser.** Neu gegenüber dem
+> Text unten:
+> - Name im Spiel: TAROCKS OMEN (Klassen, Speicherdateien und Paket-ID bleiben).
+> - **Der Narr ist die Spielerfigur** (`addons/tartot_karten/spielerfigur.gd`,
+>   sechs gemalte Posen in `kunst/narr/`): Karte spielen, Treffer, Schreck,
+>   Sieg, Niederlage.
+> - **Alle 25 Gegner ohne Boss-Blatt sind gemalt** (`buehnen/gegner/`,
+>   geschnitten mit `tools/buehne/gegner_schneiden.py`). Die Pixel-Figuren in
+>   `addons/tartot_karten/gegner/` werden nicht mehr gezeigt und nicht exportiert.
+> - **Weltkarte** (`ui/weg/wegkarte.gd`) statt der Knopfliste; gemaltes Titelbild,
+>   Bilder für Händler, Ritual, Orakel und Rast; Motive für Narr und Magier neu.
+> - **Einstellungen** (`ui/einstellungen.gd`): Tempo ×1/×1,5/×2, ruhige Bewegung,
+>   Ton. **Spielhilfe** (`ui/spielhilfe.gd`) vor dem ersten Kampf.
+> - Titel mit WEITERSPIELEN; aus dem Kampf geht es über das Zahnrad zum Titel.
+> - Karten lassen sich ziehen **oder** antippen (Karte, dann Platz).
+> - **Behoben:** Im echten Spiel kamen Klicks nie bei den Karten an (die
+>   Hauptseite und der Bildrahmen im Platz schluckten sie). `tests/spieltest.tscn`
+>   spielt deshalb jetzt über echte Eingabeereignisse.
+> - **Browser-Fassung**: `tools/web_bauen.sh` → `Build/Web-Artefakt/` (26 MB).
+>   Windows: Export-Preset „Windows“. `tools/godot_tests.sh` läuft parallel.
+> - Offen: 49 Karten ohne eigenes Motiv, Messung der Bildrate und Android-Test
+>   auf einem echten Gerät, Rig-Animation statt Einzelposen, Greifarm nur bei
+>   Turm, Tod und Mond, ART_BIBLE.
 
 Stand: 2026-10-08 · Branch `claude/compassionate-archimedes-ebvgo2`
 

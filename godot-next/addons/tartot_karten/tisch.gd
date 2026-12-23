@@ -59,14 +59,20 @@ var _lang := false
 func _unhandled_input(ereignis: InputEvent) -> void:
 	if skript_modus:
 		return
+	# Die Stelle kommt aus dem Ereignis selbst: beim Tippen kann die
+	# Mausposition des Systems noch die alte sein.
 	if ereignis is InputEventMouseMotion:
-		zeiger_bewegen(get_global_mouse_position())
+		zeiger_bewegen(_ort(ereignis))
 	elif ereignis is InputEventMouseButton and ereignis.button_index == MOUSE_BUTTON_LEFT:
-		zeiger_bewegen(get_global_mouse_position())
+		zeiger_bewegen(_ort(ereignis))
 		if ereignis.pressed:
 			zeiger_druecken()
 		else:
 			zeiger_loslassen()
+
+
+func _ort(ereignis: InputEventMouse) -> Vector2:
+	return to_global((make_input_local(ereignis) as InputEventMouse).position)
 
 
 func zeiger_bewegen(punkt: Vector2) -> void:
@@ -95,6 +101,8 @@ func zeiger_loslassen() -> void:
 		_ablegen()
 	elif _druck_karte != null:
 		_antippen(_druck_karte)
+	elif _platz_unter(zeiger) != null and not gewaehlte().is_empty():
+		_hinlegen(gewaehlte()[0], _platz_unter(zeiger))
 	_gedrueckt = false
 	_druck_karte = null
 	if beruehrung and not skript_modus:
@@ -167,13 +175,27 @@ func entfernen(karte: TarotKarte) -> void:
 
 func _antippen(karte: TarotKarte) -> void:
 	if karte in hand:
-		karte.gewaehlt = not karte.gewaehlt
+		var an := not karte.gewaehlt
+		for k in hand:
+			k.gewaehlt = false
+		karte.gewaehlt = an
 		karte.stossen(0.08)
 		KartenKlang.spielen("waehlen", 1.0 if karte.gewaehlt else 0.8)
 		KartenKlang.fuehlen(12, 0.35)
 	else:
 		# Karte auf einem Platz antippen: zurueck auf die Hand
 		_zurueck_auf_hand(karte, hand.size())
+
+
+## Gewaehlte Karte auf einen angetippten Platz legen (statt zu ziehen).
+func _hinlegen(karte: TarotKarte, ziel: KartenPlatz) -> void:
+	karte.gewaehlt = false
+	hand.erase(karte)
+	ziel.karte = karte
+	karte.stossen(0.16)
+	KartenKlang.spielen("ablegen")
+	KartenKlang.fuehlen(28, 0.7)
+	legung_geaendert.emit()
 
 
 func _aufnehmen(karte: TarotKarte) -> void:

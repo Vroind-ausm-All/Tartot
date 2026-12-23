@@ -276,6 +276,7 @@ func _seite_zeigen() -> void:
 
 # ------------------------------------------------------------------ Bewegung
 func _process(delta: float) -> void:
+	delta = minf(delta, 1.0 / 30.0)
 	_zeit += delta
 	_stoss_alter += delta
 	if _neu_zeichnen > 0:

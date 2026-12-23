@@ -29,3 +29,6 @@ __pycache__/
 
 # Vorfuehrfilme (zu gross fuers Repo)
 Build/Video/
+Build/Web/
+Build/Web-Artefakt/
+Build/Windows/

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Tarocks Omen</title>
+<meta name="claude:search" content="Tarocks Omen, ein spielbares Tarot-Roguelite im Browser. Man legt bis zu drei Karten auf Vergangenheit, Gegenwart und Zukunft, kämpft gegen groteske Jahrmarktfiguren und wandert mit dem Narren über eine Weltkarte. Hochformat, gemalter Zeichentrickstil der 1930er, Kartenspiel, Deckbuilder.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+html,body{margin:0;height:100%;background:#0d0a09;color:#efe3c8;overflow:hidden;touch-action:none;color-scheme:dark}
+canvas{display:block;width:100%;height:100%;outline:none;background:#0d0a09}
+#laden{position:fixed;inset:0;display:grid;place-items:end center;background:#0d0a09 url(titel.jpg) center/auto 100% no-repeat;font:18px/1.5 Georgia,"Times New Roman",serif;text-align:center}
+#laden div{width:min(78vw,340px);padding:16px 20px;margin-bottom:12vh;background:#140f0cf0;border:1px solid #c9a258}
+progress{width:100%;height:12px;accent-color:#b3262b}
+p{margin:0 0 8px}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Dieser Browser kann das Spiel nicht zeigen.</canvas>
+<div id="laden"><div><p id="text" role="status">Der Vorhang geht gleich auf …</p><progress id="balken" max="1" value="0"></progress></div></div>
+<script src="index.js"></script>
+<script>
+{
+// Motor und Spieldaten liegen in komprimierten Stuecken (tools/web_bauen.sh).
+const TEILE = /*TEILE*/{};
+const text = document.getElementById('text'), balken = document.getElementById('balken');
+const gesamt = Object.values(TEILE).reduce((s, t) => s + t.bytes, 0);
+let da = 0;
+const echt = window.fetch.bind(window);
+async function stueck(name) {
+  const r = await echt(name);
+  if (!r.ok) throw new Error(name + ' lädt nicht (' + r.status + ')');
+  const leser = r.body.getReader(), teile = [];
+  for (;;) {
+    const {done, value} = await leser.read();
+    if (done) break;
+    teile.push(value); da += value.length;
+    balken.value = da / gesamt;
+    text.textContent = 'Die Karten werden gemischt … ' + Math.round(100 * da / gesamt) + ' %';
+  }
+  return new Blob(teile);
+}
+window.fetch = async (was, wie) => {
+  const name = String(was && was.url || was).split('/').pop().split('?')[0];
+  const t = TEILE[name];
+  if (!t) return echt(was, wie);
+  const blob = new Blob(await Promise.all(t.dateien.map(stueck)));
+  const roh = blob.stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(roh, {headers: {'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream'}});
+};
+const motor = new Engine(/*CONFIG*/{});
+const fehlt = Engine.getMissingFeatures({threads: false});
+const fehler = e => { console.error(e); balken.hidden = true; text.textContent = 'Das Spiel startet hier nicht: ' + (e && e.message || e); };
+if (fehlt.length) fehler('Dem Browser fehlt ' + fehlt.join(', '));
+else motor.startGame({}).then(() => { document.getElementById('laden').remove(); document.getElementById('canvas').focus(); }, fehler);
+}
+</script>
+</body>
+</html>

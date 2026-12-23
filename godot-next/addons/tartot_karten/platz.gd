@@ -54,6 +54,7 @@ func _ready() -> void:
 	var name_l := TarotStil.label(titel, 30, TarotStil.PAPIER, false, 4)
 	name_l.position = reiter.position + Vector2(0, 2)
 	name_l.size = reiter.size
+	TarotStil.einpassen(name_l, 30, reiter.size.x - 30.0)
 	_wurzel.add_child(name_l)
 
 	var karte_bild := TextureRect.new()
@@ -77,7 +78,7 @@ func _ready() -> void:
 	linie.editor_only = false
 	_wurzel.add_child(linie)
 
-	_text = TarotStil.label(wirkung.to_upper(), 23, TarotStil.TINTE, false, 0)
+	_text = TarotStil.label(wirkung.to_upper(), 20, TarotStil.TINTE, false, 0)
 	_text.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
 	_text.position = Vector2(14, 214)
 	_text.size = Vector2(196, 70)

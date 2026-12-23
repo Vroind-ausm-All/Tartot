@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/platz_0.png-4af8f625370ded56515ec80a4461a3e5.
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.86
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -8,7 +8,7 @@ extends Control
 ## Rang und Wirkungsfaktor aus KernBruecke.karte_nach). Eine verhuellte
 ## Karte bleibt verhuellt: der Mond verraet nichts.
 
-const MITTE := Vector2(540, 650)
+const MITTE := Vector2(540, 610)
 const GROSS := 2.0
 const FARBNAMEN := {"Swords": "Schwerter", "Wands": "Stäbe", "Cups": "Kelche", "Pentacles": "Münzen", "Major": "Große Arkana"}
 const SCHIMMER := ["matt", "weiß", "indigo", "gold", "blut", "schwarz"]
@@ -43,7 +43,7 @@ func _ready() -> void:
 
 	_tafel = PanelContainer.new()
 	_tafel.add_theme_stylebox_override("panel", TarotStil.platte("tafel.png", Vector4(30, 30, 30, 30), Vector4(40, 26, 40, 30)))
-	_tafel.position = Vector2(60, 1050)
+	_tafel.position = Vector2(60, 1080)
 	_tafel.custom_minimum_size = Vector2(960, 0)
 	_tafel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_tafel)
@@ -93,7 +93,7 @@ func zeigen(quelle: TarotKarte, finger: Vector2) -> void:
 	_unter.text = _unterzeile(quelle)
 	_text.text = _erklaerung(quelle)
 	_tafel.reset_size()
-	_tafel.position.y = minf(1050.0, 1880.0 - _tafel.size.y)
+	_tafel.position.y = minf(1080.0, 1880.0 - _tafel.size.y)
 
 	_tween = create_tween().set_parallel()
 	_grund.color.a = 0.0

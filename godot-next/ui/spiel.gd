@@ -19,14 +19,17 @@ var _announced: Dictionary = {}
 var vorfuehrung := false
 ## Welcher Boss in der Vorfuehrung gezeigt wird.
 var vorfuehrung_boss := ""
+## Tests spielen ohne Spielhilfe und mit eigenen Dateien.
+var im_test := false
 
 func _ready() -> void:
+	Einstellungen.laden()
 	meta = _load_meta()
-	_load_run()
 
 ## Fuer Tests: eigene Dateien, leerer Fortschritt - der Spielstand des
 ## Spielers bleibt unberuehrt.
 func use_test_storage() -> void:
+	im_test = true
 	run_save = "user://test_tartot_run.json"
 	meta_save = "user://test_tartot_meta.json"
 	_clear_run_file()
@@ -81,6 +84,14 @@ static func fresh_seed() -> int:
 	return (int(Time.get_unix_time_from_system()) << 20) ^ (Time.get_ticks_usec() & 0xFFFFF)
 
 func has_run() -> bool:
+	return game != null
+
+## Liegt ein angefangener Run bereit (Titel: WEITERSPIELEN)?
+func hat_spielstand() -> bool:
+	return FileAccess.file_exists(run_save)
+
+func weiterspielen() -> bool:
+	_load_run()
 	return game != null
 
 ## Nach einem Zug: Momente, die nicht im Protokoll untergehen duerfen.

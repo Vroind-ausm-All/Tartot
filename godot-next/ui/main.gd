@@ -26,6 +26,9 @@ var event_beat := 0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Sonst schluckt diese Flaeche jeden Klick, und der Kartentisch
+	# (_unhandled_input) bekommt keinen zu sehen.
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_setup_audio()
 	title_deuter = Spiel.setup.deuter_id
 	title_veil = Spiel.setup.veil
@@ -151,15 +154,64 @@ func show_current() -> void:
 		P.VICTORY: _show_victory()
 		P.GAME_OVER: _show_report()
 
+## Titel: das Kinobild mit dem Narren, darunter nur die wichtigsten Knoepfe.
 func _show_title() -> void:
 	var meta := Spiel.meta
-	var done := meta.completed_prophecies.size()
-	var subtitle := "Lege drei Karten. Lies dein Schicksal. Ändere es."
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(_vollbild("res://kunst/titel.jpg"))
+	var name := TarotStil.label("TAROCKS\nOMEN", 170, TarotStil.GOLD_HELL, false, 22)
+	name.add_theme_constant_override("line_spacing", -54)
+	name.position = Vector2(0, 60)
+	name.size = Vector2(1080, 380)
+	root.add_child(name)
+	var spalte := VBoxContainer.new()
+	spalte.add_theme_constant_override("separation", 16)
+	spalte.position = Vector2(150, 1235)
+	spalte.size = Vector2(780, 0)
+	root.add_child(spalte)
+	_replace(root)
+	if Spiel.hat_spielstand():
+		_button(spalte, "WEITERSPIELEN", func():
+			if Spiel.weiterspielen(): show_current()
+			else: _show_title(), true)
+	_button(spalte, "RUN BEGINNEN", _show_setup, not Spiel.hat_spielstand())
+	_button(spalte, "TAGESKARTE", func(): Spiel.new_run(RunSetup.daily()); show_current())
+	_button(spalte, "BOSSKAMPF PROBEN", _show_proben)
+	_button(spalte, "EINSTELLUNGEN", _show_einstellungen)
+	for b in spalte.get_children():
+		(b as Button).custom_minimum_size.y = 104
 	if meta.runs_started > 0:
-		subtitle = "%d Runs · %d Siege · Prophezeiungen %d/%d%s" % [meta.runs_started, meta.runs_won, done,
-			ProphecyCatalog.all().size(), " · Spirale %d" % meta.best_spiral_depth if meta.best_spiral_depth > 0 else ""]
-	var box := _page("T A R T O T", subtitle)
-	_line(box, "DEUTER", 6, Thema.GOLD)
+		_line(spalte, "%d Runs · %d Siege · Prophezeiungen %d/%d" % [meta.runs_started, meta.runs_won,
+			meta.completed_prophecies.size(), ProphecyCatalog.all().size()], 6, Thema.SEPIA1)
+
+func _vollbild(pfad: String) -> TextureRect:
+	var bild := TextureRect.new()
+	bild.texture = load(pfad)
+	bild.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bild.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bild.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bild.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return bild
+
+func _show_einstellungen() -> void:
+	var box := _page("EINSTELLUNGEN", "Tempo gilt für die Animationen im Kampf.")
+	Einstellungen.knoepfe(box, _show_einstellungen)
+	_button(box, "ZURÜCK", _show_title, true)
+
+## Direkt vor einen Boss springen - ohne zu speichern.
+func _show_proben() -> void:
+	var box := _page("BOSSKAMPF PROBEN", "Mit einem Deck aus einem echten Run bis vor den Boss. Nichts wird gespeichert.")
+	for vorf in [["boss_turm", "XVI · DER TURM\nzerschlägt deine Plätze"], ["boss_tod", "XIII · DER TOD\nnimmt deine liebste Karte"], ["boss_mond", "XVIII · DER MOND\nverhüllt deine Hand"]]:
+		var boss_id: String = vorf[0]
+		_button(box, vorf[1], func():
+			if Spiel.starte_vorfuehrung(boss_id) != null:
+				show_current())
+	_button(box, "ZURÜCK", _show_title, true)
+
+func _show_setup() -> void:
+	var meta := Spiel.meta
+	var box := _page("WER LIEST DIE KARTEN?", "Jede Figur beginnt mit einem anderen Deck.")
 	for deuter in DeuterCatalog.all():
 		var unlocked := meta.is_deuter_unlocked(deuter.id)
 		var chosen := title_deuter == deuter.id
@@ -169,38 +221,25 @@ func _show_title() -> void:
 			hint = "Gesperrt — " + (p.text if p != null else "")
 		var id := deuter.id
 		var b := _button(box, "%s%s — %s\n%s" % ["▸ " if chosen else "", deuter.name, deuter.subtitle, hint],
-			func(): title_deuter = id; _show_title(), chosen)
+			func(): title_deuter = id; _show_setup(), chosen)
 		b.disabled = not unlocked
-
+		b.add_theme_font_size_override("font_size", 34)
 	var veil := mini(title_veil, meta.veil)
 	var def := DeuterCatalog.veil(veil)
 	var vb := _button(box, "SCHLEIER %d: %s — %s%s" % [veil, def["name"], def["text"],
 		"\n(tippen zum Wechseln)" if meta.veil > 0 else "\nGewinne einen Run, um den ersten Schleier zu öffnen."],
-		func(): title_veil = 0 if veil >= meta.veil else veil + 1; _show_title())
+		func(): title_veil = 0 if veil >= meta.veil else veil + 1; _show_setup())
 	vb.disabled = meta.veil <= 0
-
 	_button(box, "RUN BEGINNEN", func():
 		var id := title_deuter if meta.is_deuter_unlocked(title_deuter) else DeuterCatalog.DEFAULT_ID
 		Spiel.new_run(RunSetup.new(id, veil))
 		show_current(), true)
-
-	if OS.is_debug_build():
-		for vorf in [["boss_turm", "XVI DER TURM"], ["boss_tod", "XIII DER TOD"], ["boss_mond", "XVIII DER MOND"]]:
-			var boss_id: String = vorf[0]
-			_button(box, "VORFÜHRUNG — %s\nder Bosskampf aus einem echten Run, ohne Speichern" % vorf[1],
-				func():
-					if Spiel.starte_vorfuehrung(boss_id) != null:
-						show_current())
-
-	var daily := RunSetup.daily()
-	var daily_done := meta.last_daily_seed == MetaProgress.daily_seed()
-	_button(box, "TAGESKARTE — %s, Schleier %d%s" % [DeuterCatalog.find(daily.deuter_id).name, daily.veil,
-		"\nHeute schon gelegt · bester Wert %d Fate" % meta.best_daily_fate if daily_done else "\nFür alle derselbe Seed."],
-		func(): Spiel.new_run(daily); show_current())
+	_button(box, "ZURÜCK", _show_title)
 
 func _show_combat() -> void:
 	var view := Kampftisch.new(Spiel.game)
 	view.finished.connect(show_current)
+	view.zum_titel.connect(func(): Spiel.abandon_to_title(); show_current())
 	_replace(view)
 
 func _show_reward() -> void:
@@ -224,37 +263,21 @@ static func path_label(path: int) -> String:
 
 func _show_path() -> void:
 	var game := Spiel.game
-	var run := game.run
-	var box := _page("WOHIN FÜHRT DEIN WEG?", "%s\n%d Karten · %d Gold · %d/%d HP · Resonanz %d/10" % [
-		game.message, run.deck.size(), run.gold, run.hp, run.max_hp, run.deck_resonance])
-	# Das naechste Omen steht immer da - wer weiss, was kommt, plant.
-	var next := run.fight_index + 1
-	if not ActCatalog.is_spiral(next):
-		var boss: EnemyDefinition = game.finale_of_run() if ActCatalog.is_finale(next) or run.act() == 4 else game.upcoming_boss()
-		var until := ActCatalog.fights_until_boss(next)
-		if boss != null:
-			_line(box, "ALS NÄCHSTES: %s" % boss.name.to_upper() if until == 0
-				else "Noch %d %s bis %s" % [until, "Kampf" if until == 1 else "Kämpfe", boss.name], 6, Thema.GOLD)
-			if not boss.rules.is_empty():
-				var texts: Array[String] = []
-				for r in boss.rules:
-					texts.append(ActCatalog.rule_text(r, 0, boss.rules_weakened))
-				_line(box, " ".join(texts), 5, Thema.RED)
-	for path in game.paths:
-		var p := path
-		_button(box, path_label(p), func(): _act(func(): game.choose_path(p)))
+	var karte := Wegkarte.new(game)
+	karte.gewaehlt.connect(func(p): _act(func(): game.choose_path(p)))
+	_replace(karte)
 
 func _show_shop() -> void:
 	var game := Spiel.game
 	var run := game.run
 	var box := _page("DER HÄNDLER", "%d Gold%s" % [run.gold, " · der nächste Kauf ist umsonst" if run.free_next_shop_purchase else ""])
+	box.add_child(_rahmenbild("res://kunst/szene_haendler.jpg"))
 	for i in game.shop_offers.size():
 		var index := i
 		var offer := game.shop_offers[i]
-		var b := _button(box, "%s — %s" % [offer.reward.title, "verkauft" if offer.sold else "%d Gold" % offer.price],
+		var b := _button(box, "%s — %s" % [offer.reward.title, ("verkauft" if offer.sold else "%d Gold" % offer.price) + "\n" + offer.reward.description],
 			func(): game.buy_shop_offer(index); Spiel.save_run(); _show_shop())
 		b.disabled = offer.sold or not (run.free_next_shop_purchase or run.gold >= offer.price)
-		b.tooltip_text = offer.reward.description
 	# Zwei Goldsenken an derselben Deck-Reihe: Vergessen macht das Deck
 	# duenner, Veredeln macht eine Karte staerker - und dunkler.
 	_line(box, "VEREDELN — %d Gold: eine Stufe hoch, eine Stufe dunkler" % game.refine_price() if shop_refine
@@ -281,6 +304,7 @@ const RITUAL_MODES := [
 func _show_ritual() -> void:
 	var game := Spiel.game
 	var box := _page("RITUAL", "Du veränderst nicht nur Zahlen. Du formst dein Deck.\n%d Fate" % game.run.fate)
+	box.add_child(_rahmenbild("res://kunst/szene_ritual.jpg"))
 	var mode: Array = RITUAL_MODES[ritual_mode]
 	_line(box, "%s — %s" % [mode[0], mode[1]], 6, Thema.GOLD)
 	_card_grid(box, game.run.deck, func(c: CardInstance):
@@ -317,6 +341,7 @@ const ORACLE := [
 func _show_oracle() -> void:
 	var game := Spiel.game
 	var box := _page("DAS ORAKEL", "Drei Prophezeiungen. Eine gilt.")
+	box.add_child(_rahmenbild("res://kunst/szene_ritual.jpg"))
 	for o in ORACLE:
 		var id: String = o[0]
 		_button(box, "%s\n%s" % [o[0], o[1]], func(): game.choose_oracle(id); _act(game.continue_from_offgame))
@@ -380,6 +405,7 @@ func _show_rest() -> void:
 	var game := Spiel.game
 	var run := game.run
 	var box := _page("RAST", "%d / %d HP. Ruhe dich aus – oder lies eine Karte neu." % [run.hp, run.max_hp])
+	box.add_child(_rahmenbild("res://kunst/szene_rast.jpg"))
 	_button(box, "RUHEN — +%d HP" % game.rest_heal_amount(), func(): _act(game.rest_heal), true)
 	_line(box, "ODER EINE KARTE NEU LESEN (+1 Stufe):", 6, Thema.GOLD)
 	_card_grid(box, run.deck, func(c: CardInstance): _act(func(): game.rest_study(c)))
@@ -438,20 +464,18 @@ func _show_vorfuehrung_ende() -> void:
 ## Welche Buehne, haengt fest am Schluessel der Szene.
 func _szenenbild(schluessel: String) -> Control:
 	var buehnen: Array[String] = []
-	for name in DirAccess.get_directories_at("res://buehnen"):
-		buehnen.append(name)
+	for name in ResourceLoader.list_directory("res://buehnen"):
+		if name.begins_with("boss_"):
+			buehnen.append(name.trim_suffix("/"))
 	buehnen.sort()
+	return _rahmenbild("res://buehnen/%s/hintergrund.jpg" % buehnen[absi(hash(schluessel)) % buehnen.size()])
+
+## Ein gemaltes Bild im Goldrahmen, quer ueber die Seite.
+func _rahmenbild(pfad: String) -> Control:
 	var rahmen := PanelContainer.new()
 	rahmen.add_theme_stylebox_override("panel", TarotStil.platte("tafel.png", Vector4(30, 30, 30, 30), Vector4(14, 14, 14, 14)))
 	rahmen.custom_minimum_size = Vector2(0, 470)
 	rahmen.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if buehnen.is_empty():
-		return rahmen
-	var bild := TextureRect.new()
-	bild.texture = load("res://buehnen/%s/hintergrund.jpg" % buehnen[absi(hash(schluessel)) % buehnen.size()])
-	bild.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bild.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bild.modulate = Color(0.85, 0.8, 0.72)
-	bild.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bild := _vollbild(pfad)
 	rahmen.add_child(bild)
 	return rahmen

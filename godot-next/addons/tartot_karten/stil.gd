@@ -31,6 +31,7 @@ static func titel() -> Font:
 	if _titel == null:
 		_titel = FontVariation.new()
 		_titel.base_font = load(SCHRIFT + "IMFePIsc28P.ttf")
+		_titel.fallbacks = [load(SCHRIFT + "Zeichen.ttf")]
 		_titel.variation_embolden = 0.55
 		_titel.variation_transform = Transform2D(Vector2(0.86, 0), Vector2(0, 1), Vector2.ZERO)
 		_titel.spacing_glyph = 1
@@ -42,6 +43,7 @@ static func text() -> Font:
 	if _text == null:
 		_text = FontVariation.new()
 		_text.base_font = load(SCHRIFT + "IMFePIrm28P.ttf")
+		_text.fallbacks = [load(SCHRIFT + "Zeichen.ttf")]
 		_text.variation_embolden = 0.25
 	return _text
 
@@ -52,6 +54,7 @@ static func zahlen() -> Font:
 	if _zahlen == null:
 		_zahlen = FontVariation.new()
 		_zahlen.base_font = load(SCHRIFT + "Oranienbaum-Regular.ttf")
+		_zahlen.fallbacks = [load(SCHRIFT + "Zeichen.ttf")]
 		_zahlen.variation_embolden = 0.85
 	return _zahlen
 
@@ -60,6 +63,13 @@ static func zahl(inhalt: String, groesse: int, farbe := PAPIER, kontur := 6) -> 
 	var l := label(inhalt, groesse, farbe, false, kontur)
 	l.add_theme_font_override("font", zahlen())
 	return l
+
+
+## Verkleinert die Schrift, bis der Text in eine Zeile passt.
+static func einpassen(l: Label, groesse: int, breite: float) -> void:
+	while groesse > 14 and l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse).x > breite:
+		groesse -= 1
+	l.add_theme_font_size_override("font_size", groesse)
 
 
 static func label(inhalt: String, groesse: int, farbe := PAPIER, lese := false, kontur := 6) -> Label:

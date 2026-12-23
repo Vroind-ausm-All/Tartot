@@ -9,7 +9,7 @@ signal lange_gedrueckt(karte: TarotKarte, punkt: Vector2)
 signal lang_bewegt(punkt: Vector2)
 signal lang_losgelassen
 
-const MASS := 0.78
+const MASS := 0.74
 const LANG := 0.4
 
 var card: CardInstance

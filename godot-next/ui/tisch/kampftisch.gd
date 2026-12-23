@@ -14,6 +14,8 @@ extends Control
 ## gleicht _abgleichen() den Tisch mit dem Kern ab.
 
 signal finished
+## Der Spieler will zum Titel (der Run ist gespeichert).
+signal zum_titel
 ## Jeder Darstellungs-Cue des CueBuilders (Tests, spaeter Haptik).
 signal cue_gespielt(cue: Dictionary)
 
@@ -50,6 +52,8 @@ var _handschuh: ZeigeHandschuh
 var _arm: GreifArm
 var _arm_seite := 1.0
 var _schwebe: Node2D
+## Der Narr, die Spielerfigur, links vor der Buehne.
+var _narr: Spielerfigur
 var _projektor: ShaderMaterial
 var _oben: CanvasLayer
 
@@ -72,9 +76,10 @@ var _glueck: Label
 var _knopf: Button
 var _pakt: Control
 var _beutel: Control
-var _ton_an := true
 ## Karten, die der Tod in diesem Zug nimmt (KernBruecke.karte_nach).
 var _verloren: Array = []
+## Mit welchem Tempo dieser Tisch gerade laeuft (siehe Einstellungen).
+var _tempo_gesetzt := 1.0
 ## Instanz der zuletzt gezeigten Todeszeichnung.
 var _mal_gezeigt := ""
 
@@ -96,8 +101,31 @@ static func wo(run: RunState) -> String:
 
 
 func _ready() -> void:
+	_tempo_nehmen()
 	_bauen()
+	# Nur Knoepfe fangen Klicks; alles andere ist Bild und darf den
+	# Kartentisch darunter nicht verdecken.
+	for c: Control in _welt.find_children("*", "Control", true, false):
+		if not c is BaseButton:
+			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_abgleichen(true)
+	if not Einstellungen.hilfe_gesehen and not Spiel.im_test:
+		hilfe_zeigen()
+
+
+func _exit_tree() -> void:
+	Engine.time_scale /= maxf(1.0, _tempo_gesetzt)
+
+
+func hilfe_zeigen() -> void:
+	var h := Spielhilfe.new()
+	h.geschlossen.connect(func(): Einstellungen.hilfe_gesehen = true; Einstellungen.sichern())
+	_oben.add_child(h)
+
+
+func _tempo_nehmen() -> void:
+	Engine.time_scale = Engine.time_scale / _tempo_gesetzt * Einstellungen.tempo
+	_tempo_gesetzt = Einstellungen.tempo
 
 
 # ------------------------------------------------------------------ Aufbau
@@ -112,7 +140,7 @@ func _bauen() -> void:
 	_akt.position = Vector2(48, 30)
 	_akt.size = Vector2(206, 50)
 	_welt.add_child(_akt)
-	_akt_name = TarotStil.label("", 25, TarotStil.PAPIER_DUNKEL)
+	_akt_name = TarotStil.label("", 20, TarotStil.PAPIER_DUNKEL)
 	_akt_name.position = Vector2(62, 76)
 	_akt_name.size = Vector2(178, 70)
 	_akt_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -274,6 +302,11 @@ func _bauen() -> void:
 	beutel.pressed.connect(_beutel_umschalten)
 	_welt.add_child(beutel)
 
+	_narr = Spielerfigur.new()
+	_narr.position = Vector2(152, 886)
+	_narr.z_index = 5
+	_welt.add_child(_narr)
+
 	_schwebe = Node2D.new()
 	_schwebe.z_index = 400
 	_welt.add_child(_schwebe)
@@ -331,6 +364,7 @@ func _abgleichen(erster := false) -> void:
 	_akt.text = "AKT " + TarotStil.roemisch(mini(akt, 4)) if akt <= 4 else "SPIRALE"
 	_akt_name.text = str(_kampf.get("akt_name", "")).to_upper() + "\n" + str(_kampf.get("wo", "")).to_upper()
 	_name.text = str(g["name"]).to_upper()
+	TarotStil.einpassen(_name, 52, 570.0)
 	_runde.text = str(int(_kampf["zug"]))
 	_lp_zeigen(int(g["lp"]), int(g["max_lp"]), bool(g.get("mond", false)))
 	var absicht: String = ABSICHTEN.get(str(g["absicht"]), str(g["absicht"]))
@@ -399,7 +433,7 @@ func _abgleichen(erster := false) -> void:
 
 func _neuer_gegner(sprite: String, akt: int, boss: bool) -> void:
 	_buehne.laden(sprite, akt)
-	var ordner := "res://buehnen/%s/" % (sprite if ResourceLoader.exists("res://buehnen/%s/platz_0.png" % sprite) else BossBuehne.AKT_BUEHNEN[clampi(akt, 0, 5)])
+	var ordner := "res://buehnen/%s/" % BossBuehne.buehne_fuer(sprite, akt)
 	for i in 3:
 		_tisch.plaetze[i].bild_setzen(load(ordner + "platz_%d.png" % i))
 	KartenKlang.musik("walzer", boss)
@@ -476,6 +510,7 @@ func ausfuehren() -> void:
 	var karten := {}
 	for k in legung.values():
 		karten[k.instanz] = k
+	_narr.zeigen("karte", 1.1)
 	await _kaskade.abspielen(ergebnis["schritte"], karten, int(gegner_vorher["lp"]),
 		{"schicksal": ergebnis["schicksal"], "toedlich": ergebnis["sieg"]})
 
@@ -495,6 +530,7 @@ func ausfuehren() -> void:
 			_schweben_text("DAS SIEGEL BRICHT", Vector2(540, 500), TarotStil.GOLD_HELL)
 			await _buehne.zweite_phase()
 		elif bild == "death":
+			_narr.zeigen("sieg", 2.5)
 			await _buehne.sterben()
 		elif bild == "idle":
 			pass
@@ -528,10 +564,12 @@ func ausfuehren() -> void:
 	if ergebnis["sieg"] or ergebnis["niederlage"]:
 		_fertig = true
 		if ergebnis["sieg"]:
+			_narr.zeigen("sieg", 0.0)
 			_schweben_text("SIEG", Vector2(540, 520), Color("F4D27A"), 1.6)
 			KartenKlang.spielen("sieg")
 			KartenKlang.fuehlen(150, 1.0)
 		else:
+			_narr.zeigen("niederlage", 0.0)
 			_schweben_text("DER RUN ENDET", Vector2(540, 520), TarotStil.GLUT, 1.4)
 			KartenKlang.spielen("niederlage")
 		await _warte(2.0)
@@ -567,6 +605,7 @@ func _spieler_getroffen(staerke: float) -> void:
 	_wackeln = maxf(_wackeln, 8.0 + 14.0 * staerke)
 	KartenKlang.fuehlen(int(40 + 60 * staerke), staerke)
 	if _offene_treffer > 0:
+		_narr.zeigen("treffer", 0.9)
 		KartenKlang.spielen("spieler_getroffen", 1.0, lerpf(-6.0, 2.0, clampf(_offene_treffer / 20.0, 0.0, 1.0)))
 		_schweben_text("−%d LP" % _offene_treffer, Vector2(160, 1600), TarotStil.GLUT)
 		_offene_treffer = 0
@@ -653,15 +692,16 @@ func _beutel_umschalten() -> void:
 		_beutel = null
 		return
 	_beutel = Control.new()
-	_beutel.position = Vector2(140, 1180)
-	_beutel.size = Vector2(800, 460)
+	_beutel.position = Vector2(140, 560)
+	_beutel.size = Vector2(800, 0)
 	_beutel.z_index = 330
-	_beutel.add_child(TarotStil.tafel_knoten(Vector2.ZERO, _beutel.size))
 	var spalte := VBoxContainer.new()
-	spalte.position = Vector2(30, 24)
-	spalte.size = Vector2(740, 410)
+	spalte.custom_minimum_size = Vector2(740, 0)
 	spalte.add_theme_constant_override("separation", 10)
-	_beutel.add_child(spalte)
+	var kasten := PanelContainer.new()
+	kasten.add_theme_stylebox_override("panel", TarotStil.tafel())
+	kasten.add_child(spalte)
+	_beutel.add_child(kasten)
 	spalte.add_child(TarotStil.label("BEUTEL", 40, TarotStil.GOLD_HELL))
 	var leer := true
 	for item in GameCatalog.items():
@@ -670,10 +710,10 @@ func _beutel_umschalten() -> void:
 			continue
 		leer = false
 		var b := Button.new()
-		b.text = "%s ×%d" % [item.name, anzahl]
-		b.tooltip_text = item.description
-		b.custom_minimum_size = Vector2(0, 74)
-		TarotStil.knopf_stil(b, 30)
+		b.text = "%s ×%d\n%s" % [item.name, anzahl, item.description]
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size = Vector2(740, 100)
+		TarotStil.knopf_stil(b, 28)
 		var id := item.id
 		b.pressed.connect(func():
 			if gesperrt:
@@ -690,15 +730,19 @@ func _beutel_umschalten() -> void:
 		spalte.add_child(b)
 	if leer:
 		spalte.add_child(TarotStil.label("Der Beutel ist leer.", 30, TarotStil.PAPIER_DUNKEL, true))
-	var ton := Button.new()
-	ton.text = "TON AUS" if _ton_an else "TON AN"
-	ton.custom_minimum_size = Vector2(0, 70)
-	TarotStil.knopf_stil(ton, 30)
-	ton.pressed.connect(func():
-		_ton_an = not _ton_an
-		AudioServer.set_bus_mute(0, not _ton_an)
+	Einstellungen.knoepfe(spalte, func():
+		_tempo_nehmen()
+		_beutel_umschalten()
 		_beutel_umschalten())
-	spalte.add_child(ton)
+	var hilfe := Thema.button("SPIELHILFE")
+	hilfe.pressed.connect(func(): _beutel_umschalten(); hilfe_zeigen())
+	var titel := Thema.button("ZUM TITEL – der Run bleibt gespeichert")
+	titel.pressed.connect(func(): zum_titel.emit())
+	var zu := Thema.button("SCHLIESSEN", true)
+	zu.pressed.connect(_beutel_umschalten)
+	for k: Button in [hilfe, titel, zu]:
+		k.custom_minimum_size.y = 92
+		spalte.add_child(k)
 	_welt.add_child(_beutel)
 
 
@@ -716,7 +760,7 @@ func _process(delta: float) -> void:
 		_buehne.blick = Vector2(clampf(neigung.x / 4.0, -1.0, 1.0), clampf((neigung.y + 6.0) / 4.0, -1.0, 1.0))
 	elif _tisch.zeiger.x > -500.0:
 		_buehne.blick = ((_tisch.zeiger - Vector2(540, 900)) / Vector2(540, 900)).clamp(Vector2(-1, -1), Vector2(1, 1))
-	_wackeln = maxf(0.0, _wackeln - delta * 40.0)
+	_wackeln = 0.0 if Einstellungen.ruhig else maxf(0.0, _wackeln - delta * 40.0)
 	_rot = maxf(0.0, _rot - delta * 1.6)
 	_welt.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _wackeln
 	_projektor.set_shader_parameter("rot", _rot)
@@ -731,6 +775,7 @@ func _warte(s: float) -> void:
 # ------------------------------------------------------------------ Greifen
 ## Turm: die Hand packt den Platz, holt aus und schlaegt ihn in Truemmer.
 func _turm_greift(slot: int) -> void:
+	_narr.zeigen("schreck", 1.6)
 	var platz: KartenPlatz = _tisch.plaetze[slot]
 	_arm_seite = -1.0 if platz.global_position.x < 540.0 else 1.0
 	_arm.aermel = Color("4A4038")
@@ -753,6 +798,7 @@ func _turm_greift(slot: int) -> void:
 
 ## Tod: die Hand greift sich die Karte und zieht sie in die Buehne.
 func _tod_nimmt(d: Dictionary) -> void:
+	_narr.zeigen("schreck", 1.8)
 	var k: TarotKarte = _karten.get(d["instanz"], null)
 	if k != null:
 		_karten.erase(d["instanz"])
@@ -838,6 +884,7 @@ func _tod_zeichnet(mal: Dictionary) -> void:
 
 ## Mond: die Hand zieht ein Sternentuch ueber die ganze Hand.
 func _mond_verhuellt() -> void:
+	_narr.zeigen("schreck", 1.6)
 	_arm_seite = -1.0
 	_arm.aermel = Color("2B3266")
 	_arm.mass = 1.25

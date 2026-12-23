@@ -26,7 +26,11 @@ signal spieler_getroffen(staerke: float)
 const BUEHNEN := "res://buehnen/"
 const GEGNER := "res://addons/tartot_karten/gegner/"
 const RAND := 90
-const AKT_BUEHNEN := ["boss_turm", "boss_turm", "boss_rad", "boss_tod", "boss_sonne", "boss_tod"]
+## Gemalte Figuren ohne eigenes Boss-Blatt (tools/buehne/gegner_schneiden.py).
+const FIGUREN := BUEHNEN + "gegner/"
+## Kulissen je Akt; welcher Gegner wo steht, haengt fest an seinem Namen.
+const AKT_BUEHNEN := [["boss_turm"], ["boss_turm", "boss_wagen", "boss_magier", "boss_herrscherin"],
+	["boss_rad", "boss_hohepriesterin", "boss_kraft"], ["boss_tod", "boss_teufel", "boss_mond"], ["boss_sonne"], ["boss_tod", "boss_mond"]]
 
 var boss_id := ""
 var cfg := {}
@@ -100,6 +104,14 @@ func _ready() -> void:
 		_f[k] = [1.0 if k in ["sx", "sy"] else 0.0, 0.0]
 
 
+## Auf welcher gemalten Buehne ein Gegner steht (Ordnername).
+static func buehne_fuer(sprite_id: String, akt: int) -> String:
+	if ResourceLoader.exists(BUEHNEN + sprite_id + "/figur.png"):
+		return sprite_id
+	var liste: Array = AKT_BUEHNEN[clampi(akt, 0, AKT_BUEHNEN.size() - 1)]
+	return liste[absi(sprite_id.hash()) % liste.size()]
+
+
 # ------------------------------------------------------------------ Laden
 ## Laedt die Buehne eines Gegners. sprite_id wie im Kern (AnimationCues.SpriteId),
 ## akt fuer das Ersatzbild, wenn es keine gemalte Figur gibt.
@@ -125,8 +137,10 @@ func laden(sprite_id: String, akt := 1) -> void:
 		set(p, 0.0)
 
 	var ordner := BUEHNEN + sprite_id + "/"
-	_gemalt = ResourceLoader.exists(ordner + "figur.png")
-	var bild_ordner: String = ordner if _gemalt else BUEHNEN + AKT_BUEHNEN[clampi(akt, 0, AKT_BUEHNEN.size() - 1)] + "/"
+	var eigen := ResourceLoader.exists(ordner + "figur.png")
+	var einzeln := FIGUREN + sprite_id + ".png"
+	_gemalt = eigen or ResourceLoader.exists(einzeln)
+	var bild_ordner: String = BUEHNEN + buehne_fuer(sprite_id, akt) + "/"
 	var hinten_pfad := bild_ordner + "hintergrund.jpg"
 	if not ResourceLoader.exists(hinten_pfad):
 		hinten_pfad = bild_ordner + "hintergrund.png"
@@ -162,7 +176,10 @@ func laden(sprite_id: String, akt := 1) -> void:
 	_figur_knoten = Node2D.new()
 	_kamera.add_child(_figur_knoten)
 	if _gemalt:
-		_figur_laden(ordner)
+		if eigen:
+			_figur_laden(load(ordner + "figur.png"), JSON.parse_string(FileAccess.get_file_as_string(ordner + "figur.json")))
+		else:
+			_figur_laden(load(einzeln), _lage(load(einzeln), bild_groesse))
 	else:
 		_blockout_laden(sprite_id, akt)
 
@@ -198,9 +215,15 @@ func laden(sprite_id: String, akt := 1) -> void:
 	move_child(_vignette, -1)
 
 
-func _figur_laden(ordner: String) -> void:
-	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ordner + "figur.json"))
-	var roh: Texture2D = load(ordner + "figur.png")
+## Lage einer einzelnen Figur auf einer fremden Buehne: mittig am Boden.
+func _lage(t: Texture2D, buehne: Vector2) -> Dictionary:
+	var g := t.get_size()
+	var fuss := Vector2(buehne.x * 0.5, buehne.y * 0.9)
+	return {"figur": [fuss.x - g.x * 0.5, fuss.y - g.y, g.x, g.y], "fuss": [fuss.x, fuss.y],
+		"schwerpunkt": [fuss.x, fuss.y - g.y * 0.55]}
+
+
+func _figur_laden(roh: Texture2D, info: Dictionary) -> void:
 	var bild := roh.get_image()
 	if bild.is_compressed():
 		bild.decompress()
@@ -318,6 +341,9 @@ func _blockout(zustand: String) -> void:
 func _process(delta: float) -> void:
 	if _figur_knoten == null:
 		return
+	# Lange Bilder (schwache Geraete, doppeltes Tempo) duerfen die Federn
+	# nicht aufschaukeln.
+	delta = minf(delta, 1.0 / 30.0)
 	_zeit += delta * _tempo
 	var ruhe := _ruhe()
 	var ziele := {
@@ -333,6 +359,10 @@ func _process(delta: float) -> void:
 		w[1] *= exp(-daempf * delta)
 		w[0] += w[1] * delta
 
+	if Einstellungen.ruhig:
+		blick = Vector2.ZERO
+		_wackeln = 0.0
+		_zoom = 0.0
 	_blick = _blick.lerp(blick.limit_length(1.2), 1.0 - exp(-4.0 * delta))
 	_figur_knoten.position = _fuss + Vector2(_f["x"][0], _f["y"][0]) - _blick * TIEFE["figur"]
 	_figur_knoten.rotation = _f["rot"][0]
